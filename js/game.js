@@ -124,6 +124,7 @@ function applyLang() {
   for (const el of document.querySelectorAll('[data-t]')) { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v }
   $('howList').innerHTML = t('howItems').map((s, i) => `<li data-n="${i + 1}"><span>${s}</span></li>`).join('')
   $('howKeys').textContent = touchMode ? '' : t('keysPc')
+  $('btnPost').setAttribute('aria-label', t('post')); $('btnTitle').setAttribute('aria-label', t('toTitle'))
   $('btnMute').textContent = Snd.muted ? t('muteOff') : t('muteOn')
   showView()
 }
@@ -599,7 +600,6 @@ function showResult() {
   show('result')
   window.__lastScore = rd.score
 }
-$('btnSave').onclick = () => { $('cert').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'sky-catch.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }) }
 $('btnStart').onclick = () => startRound()
 const showMode = () => { for (const b of document.querySelectorAll('.mode-btn')) b.classList.toggle('on', b.dataset.mode === gameMode); $('modeHint').classList.toggle('hidden', gameMode !== 'endless') }
 for (const b of document.querySelectorAll('.mode-btn')) b.onclick = () => { gameMode = b.dataset.mode; store.set('catch.mode', gameMode); sfx('click'); showMode() }

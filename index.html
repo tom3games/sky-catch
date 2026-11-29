@@ -19,8 +19,8 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/biz700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/klee600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=22">
-<link rel="modulepreload" href="dist/game.js?v=20">
+<link rel="stylesheet" href="style.css?v=23">
+<link rel="modulepreload" href="dist/game.js?v=21">
 </head>
 <body>
 <div id="view"></div>
@@ -99,13 +99,12 @@
 <section id="result" class="screen hidden">
   <div class="cert-wrap"><canvas id="cert"></canvas></div>
   <div class="result-actions">
-    <button id="btnAgain" class="go small" data-t="again"></button>
-    <div class="chips">
-      <button id="btnSave" class="chip" data-t="save"></button>
-      <a id="btnPost" class="chip" target="_blank" rel="noopener" data-t="post"></a>
-      <button id="btnTitle" class="chip" data-t="toTitle"></button>
+    <div class="row">
+      <button id="btnAgain" class="go small" data-t="again"></button>
+      <a id="btnPost" class="xbtn" target="_blank" rel="noopener" aria-label="Xでポスト"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg></a>
     </div>
   </div>
+  <button id="btnTitle" class="homeIcon" type="button" aria-label="タイトルへ"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg></button>
 </section>
 
 <!-- ロード画面: 頭上注意の看板が揺れる（2026-11-03 本人「開いた最初に、いい感じのロード中の画面を。そのゲームの雰囲気に合ったやつ」） -->
@@ -154,7 +153,7 @@
 })();
 </script>
 <script src="sfx.js?v=21"></script>
-<script type="module" src="dist/game.js?v=20"></script>
+<script type="module" src="dist/game.js?v=21"></script>
 <script src="support.js?v=7" data-ja="絆創膏" data-en="a bandage"></script>
 </body>
 </html>
