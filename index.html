@@ -19,8 +19,19 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/biz700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/klee600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=29">
-<link rel="modulepreload" href="dist/game.js?v=23">
+<link rel="stylesheet" href="style.css?v=30">
+<link rel="modulepreload" href="dist/game.js?v=24">
+<style>
+/* 言語は押すと3つから選ぶ（2026-12-02 本人「3つから選べる形に」）。ボタンには地球と今の言語と ▾ */
+#btnLang:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;width:auto!important;min-width:44px;padding-left:8px!important;padding-right:8px!important}
+#btnLang::after{content:'';display:inline-block;margin-left:5px;border:4px solid transparent;border-top:5px solid currentColor;border-bottom:0;opacity:.8;vertical-align:middle}
+#langMenu{position:fixed;top:56px;right:8px;z-index:9999;display:flex;flex-direction:column;min-width:132px;background:rgba(16,16,18,.96);border:1px solid rgba(255,255,255,.25);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#langMenu[hidden]{display:none!important}
+#langMenu button{height:44px;margin:0;padding:0 16px;text-align:left;font-weight:700;font-size:15px;line-height:1;color:#f4f4f2;background:none;border:0;border-radius:0;box-shadow:none;font-family:'Zen Kaku Gothic New','Gothic A1','Hiragino Sans','Apple SD Gothic Neo',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#langMenu button+button{border-top:1px solid rgba(255,255,255,.12)}
+#langMenu button[aria-checked="true"]{background:rgba(255,255,255,.14)}
+#langMenu button[aria-checked="true"]::before{content:'';display:inline-block;width:6px;height:6px;margin:0 10px 2px -6px;border-radius:50%;background:currentColor}
+</style>
 </head>
 <body>
 <div id="view"></div>
@@ -42,7 +53,7 @@
     <div class="startRow"><button id="btnStart" class="go" data-t="start"></button><button id="btnHow" class="tlink strong" aria-label="遊び方"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button></div>
   </div>
   <nav class="foot">
-    <button id="btnLang" class="chip" data-t="lang"></button>
+    <button id="btnLang" class="chip" aria-label="Language" aria-haspopup="true" aria-expanded="false"></button>
     <button id="btnMute" class="chip"></button>
   </nav>
 </section>
@@ -113,6 +124,7 @@
   <p class="boot-msg" data-t="loading">救護マットをふくらませ中</p>
   <div class="boot-bar"><i id="bootBar"></i></div><span id="bootPct" class="boot-pct">0%</span>
 </div>
+<div id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ja">日本語</button><button type="button" role="menuitemradio" data-l="en">English</button><button type="button" role="menuitemradio" data-l="ko">한국어</button></div>
 <script>
 // ロード画面の進み具合（three の読み込み数を game.js が __bootSet で渡す。それまでは少しずつ進める）
 (function(){
@@ -151,8 +163,9 @@
 })();
 </script>
 <script src="sfx.js?v=21"></script>
-<script type="module" src="dist/game.js?v=23"></script>
-<script src="support.js?v=7" data-ja="絆創膏" data-en="a bandage"></script>
+<script src="ko.js?v=24"></script>
+<script type="module" src="dist/game.js?v=24"></script>
+<script src="support.js?v=7" data-ja="絆創膏" data-en="a bandage" data-ko="반창고"></script>
 <script>(function(){var b=document.getElementById("btnHow"),s=document.getElementById("btnStart");if(!b||!s)return;function f(){b.setAttribute("aria-label",/[ぁ-んァ-ヶ一-龠]/.test(s.textContent)?"遊び方":"How to play")}f();new MutationObserver(f).observe(s,{childList:true,characterData:true,subtree:true})})()</script>
 </body>
 </html>

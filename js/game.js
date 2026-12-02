@@ -116,16 +116,32 @@ function showView() { $('viewNow').textContent = t(viewMode === 'first' ? 'view1
 function setView(v) { viewMode = v === 'first' ? 'first' : 'third'; store.set('catch.view', viewMode); showView() }
 const fpOn = () => mode === 'play' && !!me && viewMode === 'first'
 let gameMode = store.get('catch.mode') === 'endless' ? 'endless' : 'normal'   // 通常 / エンドレス（2026-11-03 本人「誰かを落としてしまうまでエンドレスでできるモード」）
-let lang = store.get('catch.lang') || ((navigator.language || 'ja').startsWith('ja') ? 'ja' : 'en')
+// 言語: ?lang=ko などで固定して開ける。無ければ保存値、無ければ端末の言語（2026-12-02 韓国語版）。韓国語の文は ko.js（日本語を鍵にした辞書）から作る
+if (window.SCKO_FROM) T.ko = window.SCKO_FROM(T.ja, T.en)
+const LANGS = T.ko ? ['ja', 'en', 'ko'] : ['ja', 'en'], LANG_LABEL = { ja: 'JA', en: 'EN', ko: '한국' }
+let lang = (() => { const q = (new URLSearchParams(location.search).get('lang') || '').slice(0, 2), v = store.get('catch.lang'), n = (navigator.language || 'ja').toLowerCase(); return LANGS.includes(q) ? q : LANGS.includes(v) ? v : n.startsWith('ja') ? 'ja' : n.startsWith('ko') && T.ko ? 'ko' : 'en' })()
+globalThis.__scLang = lang   // 看板（facade.js・scene.js）は開いた時の言語で作る
 const t = k => T[lang][k]
-const L2 = pair => pair[lang === 'ja' ? 0 : 1]
+const L2 = pair => lang === 'ko' ? ((window.SCKO_DICT || {})[pair[0]] ?? pair[1]) : pair[lang === 'ja' ? 0 : 1]
+// 言語: ボタンで3つの一覧を開いて選ぶ。外を押すと閉じ、その1回は下に通さない（2026-12-02）
+const LANG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;flex:none;vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+function langMenu(open) { const m = document.getElementById('langMenu'), b = document.getElementById('btnLang'); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (!open) return; const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth; let top = r.bottom + 6; if (top + mh > innerHeight - 4) top = Math.max(4, r.top - mh - 6); m.style.top = Math.round(top) + 'px'; if (r.right - mw < 4) { m.style.left = Math.round(Math.max(4, r.left)) + 'px'; m.style.right = 'auto' } else { m.style.right = Math.max(4, Math.round(innerWidth - r.right)) + 'px'; m.style.left = 'auto' } }
+function langButton() { document.getElementById('btnLang').innerHTML = LANG_ICON + LANG_LABEL[lang]; document.querySelectorAll('#langMenu [data-l]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === lang))) }
+function bindLangMenu(pick) {
+  document.getElementById('btnLang').addEventListener('click', e => { e.stopPropagation(); langMenu(document.getElementById('langMenu').hidden) })
+  document.querySelectorAll('#langMenu [data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); langMenu(false); pick(b.dataset.l) }))
+  const shut = e => { const m = document.getElementById('langMenu'); if (m.hidden || e.target.closest('#langMenu,#bLang')) return; if (e.type === 'click') langMenu(false); e.preventDefault(); e.stopPropagation() }
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) document.addEventListener(ev, shut, { capture: true, passive: false })
+}
 function applyLang() {
   document.documentElement.lang = lang
   for (const el of document.querySelectorAll('[data-t]')) { const v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v }
   $('howList').innerHTML = t('howItems').map((s, i) => `<li data-n="${i + 1}"><span>${s}</span></li>`).join('')
   $('howKeys').textContent = touchMode ? '' : t('keysPc')
   $('btnPost').setAttribute('aria-label', t('post')); $('btnTitle').setAttribute('aria-label', t('toTitle'))
-  $('btnMute').textContent = Snd.muted ? t('muteOff') : t('muteOn')
+  $('btnMute').textContent = Snd.muted ? t('muteOff') : t('muteOn'); langButton()
+  if (lang === 'ko' && window.__koFonts) window.__koFonts()
+  if (lang === 'ko' && document.fonts && document.fonts.load) ['400 20px "Black Han Sans"', '700 20px "Gothic A1"', '400 40px "Nanum Brush Script"', '700 30px "Gaegu"'].forEach(f => document.fonts.load(f, '가').catch(() => {}))
   showView()
 }
 
@@ -585,7 +601,7 @@ function showResult() {
   const endless = rd.mode === 'endless', sec = Math.floor(rd.t)
   const rank = endless ? (rd.saved >= 20 ? 3 : rd.saved >= 10 ? 2 : rd.saved >= 4 ? 1 : 0) : rankOf(rd.score)
   const kname = k => L2([KINDS[k].ja, KINDS[k].en])
-  const rows = rd.log.map(l => ({ text: (l.kind && l.kind !== 'normal' ? `［${kname(l.kind)}］` : '') + L2(reasonText(l)), ok: l.ok }))
+  const rows = rd.log.map(l => ({ text: (l.kind && l.kind !== 'normal' ? (lang === 'ko' ? `[${kname(l.kind)}] ` : `［${kname(l.kind)}］`) : '') + L2(reasonText(l)), ok: l.ok }))
   const kinds = Object.entries(rd.kinds).filter(([k]) => k !== 'normal').map(([k, n]) => `${kname(k)}${n > 1 ? '×' + n : ''}`).join(lang === 'ja' ? '・' : ', ')
   const d = {
     lang, saved: rd.saved, missed: rd.missed, chain: rd.bestChain, score: rd.score, rank, ranks: t('ranks'),
@@ -608,7 +624,7 @@ $('btnAgain').onclick = () => startRound()
 $('btnTitle').onclick = () => toTitle()
 $('btnHow').onclick = () => { Snd.init(); show('how') }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => show('title')
-$('btnLang').onclick = () => { lang = lang === 'ja' ? 'en' : 'ja'; store.set('catch.lang', lang); applyLang() }
+bindLangMenu(l => { lang = l; store.set('catch.lang', lang); applyLang() })
 $('btnMute').onclick = () => { Snd.init(); Snd.setMute(!Snd.muted); store.set('catch.mute', Snd.muted ? '1' : '0'); applyLang() }
 $('btnView').onclick = e => { setView(viewMode === 'first' ? 'third' : 'first'); sfx('click'); e.currentTarget.blur() }   // blur: PC で Space を押した時に切り替わらないように
 $('btnPause').onclick = () => setPause(true)
@@ -906,7 +922,7 @@ function render(dt) {
 }
 
 // ---------------------------------------------------------------- 検証用の窓口
-window.sky = {
+window.sky = { T,
   texState, charAssets, get vis() { return vis },
   get mode() { return mode }, marks: () => markPool.filter(m => m.g.visible).map(m => ({ id: m.id, beamX: m.g.position.x, beamZ: m.g.position.z, beamBottom: m.g.position.y, beamTop: m.g.position.y + m.col.scale.y, beamOpacity: m.mat.opacity, haloX: m.halo.position.x, haloY: m.halo.position.y, haloZ: m.halo.position.z, haloSize: m.halo.scale.x, ringX: m.ring.position.x, ringZ: m.ring.position.z, ringY: m.ring.position.y })), markPool, renderer, scene, CATCH, headSign, PITCH_MIN, log, get hitStop() { return hitStop }, get flashA() { return flashA }, get fovKick() { return fovKick }, get me() { return me }, get rd() { return rd }, CATCH, RUN, world, camera, touchMode, cam,
   get camAir() { return cam.air }, get view() { return viewMode }, setView, get fpOn() { return fpOn() }, fpArm, ropeMesh, aimMark,

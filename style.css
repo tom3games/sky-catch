@@ -183,3 +183,6 @@ button,a{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touc
 @media (max-height:720px) and (orientation:portrait){#title .foot{margin-top:4px}}
 @media (max-height:720px) and (orientation:portrait){#title .logo{font-size:min(10.6vw,46px);margin-top:4px}#title .sign{padding:8px}}
 @media (max-height:720px) and (orientation:portrait){#title{padding-bottom:max(8px,calc(env(safe-area-inset-bottom) + var(--inapp-bot,0px) + 8px))}}
+/* 韓国語: 日本語のフォントにハングルが無いので、韓国語のフォントを先に（2026-12-02） */
+:root:lang(ko){--hand:'Gaegu','Apple SD Gothic Neo',sans-serif;--brush:'Nanum Brush Script','Nanum Myeongjo',serif;--sans:'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+:lang(ko) body{word-break:keep-all}

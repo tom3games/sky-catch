@@ -12,7 +12,7 @@ import { slowTests } from './tools/slowload.mjs'
 const ROOT = import.meta.dirname
 mkdirSync(ROOT + '/shots', { recursive: true })
 execFileSync(process.execPath, ['tools/build.mjs'], { cwd: ROOT, stdio: 'inherit' })   // js/ を直した分を公開物に入れる
-const PORT = 5394
+const PORT = Number(process.env.VPORT || 5394)
 const server = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT) } })
 await new Promise(r => setTimeout(r, 400))
 const URL0 = `http://localhost:${PORT}/`
@@ -25,7 +25,7 @@ async function t(name, fn) {
 }
 const expect = (c, msg) => { if (!c) throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg)) }
 const GL = ['--use-angle=metal', '--enable-unsafe-swiftshader']
-async function open(browser, opts = {}) {
+async function open(browser, opts = {}, qs = '') {
   const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 }, ...opts })
   await muteContext(ctx)
   await ctx.addInitScript(() => { try { localStorage.clear() } catch (e) {} })
@@ -33,7 +33,7 @@ async function open(browser, opts = {}) {
   p.on('pageerror', e => p.errs.push('pageerror ' + e.message))
   p.on('console', m => { if (m.type() === 'error' && !/GL Driver|WebGL|GPU stall/.test(m.text())) p.errs.push('console ' + m.text()) })
   p.on('requestfailed', r => { if (!/ABORTED|cancelled/i.test((r.failure() || {}).errorText || '')) p.errs.push('reqfail ' + r.url()) })   // 開き直した時に裏の読み込みが取り消されるのは失敗ではない
-  await p.goto(URL0); await p.waitForFunction(() => window.__catchReady && window.__assetsDone, null, { timeout: 60000 })
+  await p.goto(URL0 + qs); await p.waitForFunction(() => window.__catchReady && window.__assetsDone, null, { timeout: 60000 })
   return p
 }
 const overflow = p => p.evaluate(() => {
@@ -513,10 +513,10 @@ await t('音: 鳴らした回数が数えられ、テスト中は実際に無音
   expect(r.played >= 5 && r.mute, r); return r
 })
 await t('英語に切り替わる', async () => {
-  await p.click('#btnTitle'); await p.click('#btnLang')
+  await p.click('#btnTitle'); await p.click('#btnLang'); await p.click('#langMenu [data-l="en"]')
   const r = await p.evaluate(() => ({ start: document.getElementById('btnStart').textContent, lang: sky.lang, logo: document.querySelector('.logo').textContent }))
   expect(r.start === 'Go' && r.lang === 'en' && r.logo === 'Sky Catch', r)
-  await p.click('#btnLang')
+  await p.click('#btnLang'); await p.click('#langMenu [data-l="ja"]')
 })
 await t('エラーが出ていない（通しのあと）', async () => { expect(p.errs.length === 0, p.errs.join('|')) })
 // ---- 落ちている間の黄色い光（2026-11-04 本人「落ちてる途中でもその場所を黄色く光らせて」）
@@ -612,26 +612,41 @@ await p.close()
 
 // ---------------------------------------------------------------- 6サイズ × 全画面
 const SIZES = [[360, 640, 'small'], [390, 844, 'phone'], [844, 390, 'land'], [667, 375, 'land-se'], [768, 1024, 'tab'], [1440, 900, 'pc']]
-for (const [w, h, name] of SIZES) {
+async function sizeWalk(br, w, h, name, qs = '', extra = {}) {
   const touch = name !== 'pc'
-  const q = await open(browser, { viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch && name !== 'tab' })
-  const views = {}
+  const q = await open(br, { viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch && name !== 'tab', ...extra }, qs)
+  const views = {}, ko = /lang=ko/.test(qs), seen = [], grab = async () => { if (ko) seen.push(await q.evaluate(() => document.body.innerText)) }
   await q.waitForTimeout(600)
-  views.title = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-title.png` })
-  await q.click('#btnHow'); views.how = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-how.png` }); await q.click('[data-close]')
-  await q.click('#btnStart'); await q.evaluate(() => { sky.dbg.pause(true); sky.dbg.step(60 * 4) }); views.play = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-play.png` })
+  views.title = await fit(q); await grab(); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-title.png` })
+  await q.click('#btnHow'); views.how = await fit(q); await grab(); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-how.png` }); await q.click('[data-close]')
+  await q.click('#btnStart'); await q.evaluate(() => { sky.dbg.pause(true); sky.dbg.step(60 * 4) }); views.play = await fit(q); await grab(); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-play.png` })
   await q.evaluate(() => sky.dbg.pause(false))
   await q.click('#btnPause'); views.pause = await fit(q); await q.click('#btnResume')
-  await q.evaluate(() => sky.showResult()); await q.waitForTimeout(500); views.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-result.png` })
+  await q.evaluate(() => sky.showResult()); await q.waitForTimeout(500); views.result = await fit(q); await grab(); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-result.png` })
   for (const [v, r] of Object.entries(views)) await t(`一画面に収まる・重ならない ${name} ${w}x${h} ${v}`, async () => { expect(!r.over.length, r) })
   await t(`${name}: はみ出し・エラーなし`, async () => { const o = await overflow(q); expect(o.sw <= o.W && !o.bad.length && !q.errs.length, JSON.stringify(o) + q.errs.join('|')) })
+  if (ko) await t(`${name}: 韓国語の全画面（タイトル・遊び方・遊ぶ画面・感謝状・X の文）にかな・漢字・「」が残らない`, async () => {
+    seen.push(await q.evaluate(() => decodeURIComponent(document.getElementById('btnPost').href || '') + ' ' + document.getElementById('btnLang').textContent))
+    const bad = seen.filter(x => /[ぁ-んァ-ヶ一-龠「」]/.test(x)).map(x => x.match(/.{0,20}[ぁ-んァ-ヶ一-龠「」].{0,20}/)[0]); expect(!bad.length && /[가-힣]/.test(seen.join('')), bad.join(' / '))
+  })
   await q.close()
 }
+for (const [w, h, name] of SIZES) await sizeWalk(browser, w, h, name)
+await sizeWalk(browser, 360, 640, 'ko-small', '?lang=ko')
+await t('韓国語: ?lang=ko で全部の文が韓国語になり（辞書に抜けなし・落ちる人の理由やせりふも）・言語ボタンで3つから選べる・外を押すと閉じる', async () => {
+  const b = await open(browser, { locale: 'ko-KR' })
+  const k1 = await b.evaluate(async () => { const bad = []; const w = (o, p) => { if (typeof o === 'string') { if (/[ぁ-んァ-ヶ一-龠「」]/.test(o)) bad.push(p + ':' + o) } else if (typeof o === 'function') { try { const r = o(1, 2, 'x'); if (/[ぁ-んァ-ヶ一-龠「」]/.test(r)) bad.push(p + ':' + r) } catch (e) {} } else if (o && typeof o === 'object') for (const k in o) w(o[k], p + '.' + k) }; w(sky.T.ko, 'ko'); const m = await import('./shared/catch.js'); const pw = o => { if (Array.isArray(o) && o.length === 2 && typeof o[0] === 'string' && typeof o[1] === 'string') { if (/[ぁ-んァ-ヶ一-龠]/.test(o[0]) && !(o[0] in SCKO_DICT)) bad.push('pair:' + o[0]); return } if (o && typeof o === 'object') for (const k in o) pw(o[k]) }; for (const k in m.KINDS) if (!(m.KINDS[k].ja in SCKO_DICT)) bad.push('kind:' + k); pw(m.KIND_LINES); pw(m.REASONS); pw(m.LINES); return [document.documentElement.lang, document.getElementById('btnLang').textContent, bad] })
+  const seq = []; for (const l of ['ja', 'en', 'ko']) { await b.click('#btnLang'); const op = await b.evaluate(() => !document.querySelector('#langMenu').hidden); await b.click(`#langMenu [data-l="${l}"]`); seq.push(await b.evaluate(() => document.documentElement.lang) + (op ? '' : '-menu-not-open')) }
+  await b.click('#btnLang'); { const r = await b.evaluate(() => { const e = document.querySelector('#btnStart').getBoundingClientRect(); return { x: e.left + e.width / 2, y: e.top + e.height / 2 } }); await b.mouse.click(r.x, r.y) } const closed = await b.evaluate(() => [document.querySelector('#langMenu').hidden, sky.mode]); if (!closed[0] || closed[1] === 'play') seq.push('outside-tap:' + closed)
+  await b.click('#btnLang'); await b.waitForTimeout(100); await b.screenshot({ path: ROOT + '/shots/v-langmenu.png' })
+  await b.close()
+  expect(k1[0] === 'ko' && k1[1] === '한국' && !k1[2].length && seq.join() === 'ja,en,ko', JSON.stringify({ k1, seq })); return { seq }
+})
 await browser.close()
 
 // ---------------------------------------------------------------- WebKit（iPhone 相当）
 const sb = await chromium.launch(MUTE_LAUNCH); await slowTests({ browser: sb, bName: 'chromium', URL0, t, opts: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } }); await sb.close()
-const wb = await webkit.launch(); await slowTests({ browser: wb, bName: 'webkit', URL0, t, opts: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } })
+const wb = await webkit.launch(); await sizeWalk(wb, 390, 844, 'webkit-ko', '?lang=ko', { deviceScaleFactor: 2 }); await slowTests({ browser: wb, bName: 'webkit', URL0, t, opts: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } })
 const wp = await open(wb, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
 await t('WebKit: 2本指の touchmove を止める', async () => {
   const r = await wp.evaluate(() => { const e = new Event('touchmove', { cancelable: true, bubbles: true }); Object.defineProperty(e, 'touches', { value: [{}, {}] }); document.body.dispatchEvent(e); return e.defaultPrevented })
